@@ -66,6 +66,7 @@ import {
   SmsSyncSheet,
 } from './components/Sheets';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
+import { AuthWelcomeView } from './components/AuthWelcomeView';
 
 type NavTab = 'home' | 'banks' | 'budgets' | 'reports';
 
@@ -88,6 +89,9 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profileReady, setProfileReady] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const initialDemo = useMemo(() => buildLocalDemoWorkspace(), []);
   const [previewData, setPreviewData] = useState<{
@@ -394,17 +398,37 @@ export default function App() {
 
   // Auth Handlers
   const handleSignInGoogle = async () => {
+    setSigningIn(true);
+    setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
+      setDemoMode(false);
       showToast('Signed in with Google');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Sign-in cancelled');
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code)
+          : '';
+      if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.',
+        );
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Sign-in popup was closed before completing. Tap Continue with Google to try again.');
+      } else {
+        const msg = err instanceof Error ? err.message : 'Unable to sign in with Google right now.';
+        setAuthError(msg);
+      }
+      showToast('Sign-in was not completed');
+    } finally {
+      setSigningIn(false);
     }
   };
 
   const handleSignOut = async () => {
     await signOut(auth);
-    showToast('Signed out · Switched to local preview');
+    setDemoMode(false);
+    showToast('Signed out');
   };
 
   // Seed <= 10 docs for authenticated users who want instant sample data
@@ -1236,6 +1260,35 @@ export default function App() {
     { id: 'reports', label: 'Reports', icon: <PieChart className="w-[22px] h-[22px]" /> },
   ];
 
+  if (!authReady || (firebaseUser && !profileReady)) {
+    return (
+      <div className="min-h-screen bg-[#F7F8FA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col items-center justify-center px-6">
+        <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white text-xl font-display font-bold flex items-center justify-center mb-4">
+          M
+        </div>
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+          Loading My Expense...
+        </p>
+      </div>
+    );
+  }
+
+  if (!firebaseUser && !demoMode) {
+    return (
+      <>
+        <AuthWelcomeView
+          theme={theme}
+          signingIn={signingIn}
+          authError={authError}
+          onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+          onSignInGoogle={handleSignInGoogle}
+          onEnterDemo={() => setDemoMode(true)}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F7F8FA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24 md:pb-10">
       {/* Top App Bar (52px mobile, clean 3-zone desktop contract) */}
@@ -1344,6 +1397,7 @@ export default function App() {
               setExpenseSheetOpen(true);
             }}
             onOpenSmsSync={() => setSmsSyncOpen(true)}
+            onOpenConnectBank={() => setConnectBankOpen(true)}
             onEditTransaction={(tx) => {
               setEditingTx(tx);
               setExpenseSheetOpen(true);
@@ -1353,7 +1407,7 @@ export default function App() {
             }
             onOpenNotifications={() => setNotificationsOpen(true)}
             onSignInGoogle={handleSignInGoogle}
-            onSeedStarterPack={handleSeedStarterPack}
+            onExitDemo={() => setDemoMode(false)}
           />
         )}
 

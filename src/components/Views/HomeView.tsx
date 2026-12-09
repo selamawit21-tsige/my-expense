@@ -4,11 +4,11 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Landmark,
   MessageSquareText,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import {
   BankAccount,
@@ -37,11 +37,12 @@ export const HomeView: React.FC<{
   onSyncAll: () => Promise<void>;
   onOpenAddExpense: () => void;
   onOpenSmsSync: () => void;
+  onOpenConnectBank: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onOpenBudgetEdit: () => void;
   onOpenNotifications: () => void;
   onSignInGoogle: () => Promise<void>;
-  onSeedStarterPack: () => Promise<void>;
+  onExitDemo: () => void;
 }> = ({
   profile,
   accounts,
@@ -52,11 +53,12 @@ export const HomeView: React.FC<{
   onSyncAll,
   onOpenAddExpense,
   onOpenSmsSync,
+  onOpenConnectBank,
   onEditTransaction,
   onOpenBudgetEdit,
   onOpenNotifications,
   onSignInGoogle,
-  onSeedStarterPack,
+  onExitDemo,
 }) => {
   const monthKey = getCurrentMonthKey();
   const todayIso = getTodayIso();
@@ -136,44 +138,28 @@ export const HomeView: React.FC<{
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Exploring in local preview
+              Interactive demo workspace
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Sign in with Google to save your linked banks, daily expenses, and budget alerts to the cloud.
+              Sign in with Google to start your own clean expense list and save everything to your account.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onSignInGoogle}
-            className="min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 hover:bg-slate-800 dark:hover:bg-teal-500 transition-colors"
-          >
-            Continue with Google
-          </button>
-        </div>
-      )}
-
-      {isCloudSignedIn && transactions.length === 0 && accounts.length === 0 && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/70 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-display font-semibold text-slate-900 dark:text-slate-100">
-                Welcome to My Expense
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Load our starter pack (2 banks, 3 budgets, 5 transactions) to try everything right away, or log your first expense.
-              </p>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onExitDemo}
+              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium whitespace-nowrap hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              Back to Sign In
+            </button>
+            <button
+              type="button"
+              onClick={onSignInGoogle}
+              className="min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-semibold whitespace-nowrap hover:bg-slate-800 dark:hover:bg-teal-500 transition-colors"
+            >
+              Sign in with Google
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onSeedStarterPack}
-            className="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-xs font-semibold whitespace-nowrap shrink-0 hover:bg-teal-500 transition-colors"
-          >
-            Load Starter Data
-          </button>
         </div>
       )}
 
@@ -239,15 +225,26 @@ export const HomeView: React.FC<{
               <span>Paste SMS</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onSyncAll}
-              disabled={isSyncing || accounts.length === 0}
-              className="min-h-[46px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap"
-            >
-              <RefreshCw className={`w-4 h-4 shrink-0 ${isSyncing ? 'animate-spin text-teal-600' : ''}`} />
-              <span>{isSyncing ? 'Syncing...' : 'Demo Sync'}</span>
-            </button>
+            {accounts.length === 0 ? (
+              <button
+                type="button"
+                onClick={onOpenConnectBank}
+                className="min-h-[46px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+              >
+                <Landmark className="w-4 h-4 shrink-0" />
+                <span>Add Bank</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSyncAll}
+                disabled={isSyncing}
+                className="min-h-[46px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+              >
+                <RefreshCw className={`w-4 h-4 shrink-0 ${isSyncing ? 'animate-spin text-teal-600' : ''}`} />
+                <span>{isSyncing ? 'Syncing...' : 'Demo Sync'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -378,20 +375,34 @@ export const HomeView: React.FC<{
 
         {filteredTx.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              No transactions found for this view
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              {transactions.length === 0
+                ? 'No expenses saved yet'
+                : 'No transactions found for this view'}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
-              Add an expense manually or sync one of your linked bank accounts.
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1 mb-5 leading-relaxed">
+              {transactions.length === 0
+                ? 'Log your first daily expense or paste a CBE / Telebirr SMS alert to start tracking your budget.'
+                : 'Try clearing your search or selecting All Month above.'}
             </p>
-            <button
-              type="button"
-              onClick={onOpenAddExpense}
-              className="min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              Log First Entry
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenAddExpense}
+                className="min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-teal-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-slate-800 dark:hover:bg-teal-500 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Log First Expense
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSmsSync}
+                className="min-h-[44px] px-4 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-200 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors"
+              >
+                <MessageSquareText className="w-4 h-4" />
+                Paste Bank SMS
+              </button>
+            </div>
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
