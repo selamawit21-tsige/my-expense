@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="koraTeal" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6" />
+      <stop offset="100%" stop-color="#0F766E" />
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#koraTeal)" />
+  <path
+    d="M142 356V168C142 154.745 152.745 144 166 144H174.6C184.9 144 194.1 150.6 197.4 160.4L256 322L314.6 160.4C317.9 150.6 327.1 144 337.4 144H346C359.255 144 370 154.745 370 168V356C370 364.837 362.837 372 354 372H334C325.163 372 318 364.837 318 356V239L276.8 349.6C273.5 358.4 265.1 364.2 255.8 364.2H256.2C246.9 364.2 238.5 358.4 235.2 349.6L194 239V356C194 364.837 186.837 372 178 372H158C149.163 372 142 364.837 142 356Z"
+    fill="#FFFFFF"
+  />
+  <circle cx="380" cy="132" r="24" fill="#FDE68A" />
+</svg>

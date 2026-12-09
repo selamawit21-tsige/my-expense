@@ -1,0 +1,284 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Global Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId && request.auth.token.email_verified == true;
+    }
+
+    function userDocExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Validation Blueprints (Pillar 2: Anti-Update-Gap)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'currency', 'monthlyBudgetLimit',
+          'alertThresholdPct', 'dailyPaceAlertEnabled', 'largeExpenseThreshold',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayName', 'currency', 'monthlyBudgetLimit',
+          'alertThresholdPct', 'dailyPaceAlertEnabled', 'largeExpenseThreshold',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.currency is string && data.currency in ['ETB', 'USD', 'EUR', 'GBP', 'CAD', 'AUD']
+        && data.monthlyBudgetLimit is number && data.monthlyBudgetLimit > 0 && data.monthlyBudgetLimit <= 10000000
+        && data.alertThresholdPct is number && data.alertThresholdPct >= 10 && data.alertThresholdPct <= 100
+        && data.dailyPaceAlertEnabled is bool
+        && data.largeExpenseThreshold is number && data.largeExpenseThreshold >= 1 && data.largeExpenseThreshold <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBankAccount(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'institutionName', 'institutionCode', 'accountName',
+          'accountType', 'mask', 'balance', 'autoSync', 'syncStatus',
+          'lastSyncedAt', 'accentColor', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'institutionName', 'institutionCode', 'accountName',
+          'accountType', 'mask', 'balance', 'autoSync', 'syncStatus',
+          'lastSyncedAt', 'accentColor', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.institutionName is string && data.institutionName.size() >= 1 && data.institutionName.size() <= 60
+        && data.institutionCode is string && data.institutionCode.size() >= 1 && data.institutionCode.size() <= 24 && data.institutionCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.accountName is string && data.accountName.size() >= 1 && data.accountName.size() <= 60
+        && data.accountType is string && data.accountType in ['checking', 'savings', 'credit']
+        && data.mask is string && data.mask.size() == 4 && data.mask.matches('^[0-9]{4}$')
+        && data.balance is number && data.balance >= -10000000 && data.balance <= 100000000
+        && data.autoSync is bool
+        && data.syncStatus is string && data.syncStatus in ['synced', 'syncing', 'paused']
+        && data.lastSyncedAt is string && data.lastSyncedAt.size() >= 1 && data.lastSyncedAt.size() <= 40
+        && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'accountId', 'merchant', 'amount', 'type',
+          'category', 'date', 'monthKey', 'note', 'source',
+          'isRecurring', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'accountId', 'merchant', 'amount', 'type',
+          'category', 'date', 'monthKey', 'note', 'source',
+          'isRecurring', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.accountId is string && isValidId(data.accountId)
+        && data.merchant is string && data.merchant.size() >= 1 && data.merchant.size() <= 80
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
+        && data.type is string && data.type in ['expense', 'income']
+        && data.category is string && data.category in [
+          'groceries', 'dining', 'transport', 'bills', 'shopping',
+          'health', 'entertainment', 'travel', 'income', 'other'
+        ]
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.note is string && data.note.size() <= 160
+        && data.source is string && data.source in ['bank_sync', 'csv_import', 'sms_alert', 'manual']
+        && data.isRecurring is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategoryBudget(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'category', 'monthKey', 'limitAmount',
+          'warnAtPct', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'category', 'monthKey', 'limitAmount',
+          'warnAtPct', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.category is string && data.category in [
+          'groceries', 'dining', 'transport', 'bills', 'shopping',
+          'health', 'entertainment', 'travel', 'other'
+        ]
+        && data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.limitAmount is number && data.limitAmount > 0 && data.limitAmount <= 10000000
+        && data.warnAtPct is number && data.warnAtPct >= 10 && data.warnAtPct <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSmartAlert(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'message', 'severity', 'category',
+          'monthKey', 'dedupeKey', 'isRead', 'isDismissed',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'message', 'severity', 'category',
+          'monthKey', 'dedupeKey', 'isRead', 'isDismissed',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 240
+        && data.severity is string && data.severity in ['info', 'warning', 'critical']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 32
+        && data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.dedupeKey is string && data.dedupeKey.size() >= 1 && data.dedupeKey.size() <= 80
+        && data.isRead is bool
+        && data.isDismissed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Profile Collection (Owner-only PII & Preferences)
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'currency', 'monthlyBudgetLimit',
+            'alertThresholdPct', 'dailyPaceAlertEnabled', 'largeExpenseThreshold', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // 2. Bank Accounts Subcollection
+      match /bankAccounts/{accountId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(accountId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(accountId)
+          && isValidBankAccount(incoming(), userId)
+          && userDocExists(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(accountId)
+          && isValidBankAccount(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'balance', 'syncStatus', 'lastSyncedAt', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'accountName', 'autoSync', 'syncStatus', 'accentColor', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(accountId) && (resource == null || existing().userId == request.auth.uid);
+      }
+
+      // 3. Transactions Subcollection
+      match /transactions/{txId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(txId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId)
+          && userDocExists(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'merchant', 'amount', 'type', 'category', 'date', 'monthKey',
+              'note', 'accountId', 'isRecurring', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(txId) && (resource == null || existing().userId == request.auth.uid);
+      }
+
+      // 4. Category Budgets Subcollection
+      match /budgets/{budgetId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(budgetId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(budgetId)
+          && isValidCategoryBudget(incoming(), userId)
+          && userDocExists(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(budgetId)
+          && isValidCategoryBudget(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'limitAmount', 'warnAtPct', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(budgetId) && (resource == null || existing().userId == request.auth.uid);
+      }
+
+      // 5. Smart Alerts Subcollection
+      match /alerts/{alertId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(alertId) && (resource == null || existing().userId == request.auth.uid);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(alertId)
+          && isValidSmartAlert(incoming(), userId)
+          && userDocExists(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(alertId)
+          && isValidSmartAlert(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isRead', 'isDismissed', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'message', 'severity', 'isRead', 'isDismissed', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(alertId) && (resource == null || existing().userId == request.auth.uid);
+      }
+    }
+  }
+}
